@@ -1,8 +1,11 @@
 {
   "version": 2,
-  "dgSpecHash": "1J483m+RR9R8mRJ2ldpfG3kXpUJhEk4n3JinO8Ae9K0OoChM5eZZ/UdctcPSD+vmUydsmn98dTFS5UT2lTC0+Q==",
+  "dgSpecHash": "geEpZxfi9J0=",
   "success": true,
   "projectFilePath": "/home/jbmelberg/Git/Herder/Domain/Domain.csproj",
-  "expectedPackageFiles": [],
+  "expectedPackageFiles": [
+    "/home/jbmelberg/.nuget/packages/microsoft.netcore.app.ref/8.0.30/microsoft.netcore.app.ref.8.0.30.nupkg.sha512",
+    "/home/jbmelberg/.nuget/packages/microsoft.aspnetcore.app.ref/8.0.30/microsoft.aspnetcore.app.ref.8.0.30.nupkg.sha512"
+  ],
   "logs": []
 }

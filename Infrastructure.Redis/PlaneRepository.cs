@@ -9,7 +9,7 @@ public interface IPlaneRepository
 {
     Task<Plane> GetPlane(string icao);
     Task UpdatePlane(Plane plane);
-    Task<string> GetNextPacket(string icao, long time);
+    IAsyncEnumerable<string> GetNextPackets(string icao, long time);
     Task<bool> IsNewMessage(string frame);
     IAsyncEnumerable<string> GetPackets();
     Task AddIcao(string node, string icao);
@@ -77,7 +77,7 @@ public class PlaneRepository : RedisRepository<PlaneContext>, IPlaneRepository
         {
             return new SkyFrame { Timestamp = time };
         }
-        return JsonSerializer.Deserialize<SkyFrame>(result) ;
+        return JsonSerializer.Deserialize<SkyFrame>((string)result) ;
     }
     public async Task SaveFrame(SkyFrame frame)
     {
@@ -96,7 +96,7 @@ public class PlaneRepository : RedisRepository<PlaneContext>, IPlaneRepository
         }
 
 
-        return JsonSerializer.Deserialize<Plane>(result!)!;
+        return JsonSerializer.Deserialize<Plane>((string)result!)!;
     }
 
     public async Task UpdatePlane(Plane plane)
@@ -132,7 +132,7 @@ public class PlaneRepository : RedisRepository<PlaneContext>, IPlaneRepository
             return new TimeAnotatedPlane() { HexValue = icao };
         }
 
-        return JsonSerializer.Deserialize<TimeAnotatedPlane>(result!) ?? new TimeAnotatedPlane() { HexValue = icao };
+        return JsonSerializer.Deserialize<TimeAnotatedPlane>((string)result!) ?? new TimeAnotatedPlane() { HexValue = icao };
     }
 
     private static string LastSeenPlaneKey(string icao) => $"last_seen_{icao}";
@@ -160,8 +160,14 @@ public class PlaneRepository : RedisRepository<PlaneContext>, IPlaneRepository
         await DB.KeyExpireAsync(key, _icaoLiftime);
     }
 
-    public async Task<string> GetNextPacket(string icao, long time) =>
-        (await DB.ListRightPopAsync(PacketRecordKey(icao, time))).ToString();
+    public async IAsyncEnumerable<string> GetNextPackets(string icao, long time)
+    {
+        var result = "";
+        while(!string.IsNullOrEmpty(result = (await DB.ListRightPopAsync(PacketRecordKey(icao, time))).ToString()))
+        {
+            yield return result;
+        }
+    }
 
     private static string PacketRecordKey(string icao, long time) => $"{icao}_{time}";
 

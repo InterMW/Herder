@@ -19,16 +19,8 @@ public class PacketCoordindatorService(
 {
     public async Task Coordinate(long time)
     {
-        var result = new List<Plane>();
-        var resultTasks = new List<Task<Plane>>();
-        await foreach(var seen in planeRepository.GetIcaosForMoment(time))
-        {
-            resultTasks.Add(ProcessAndUpdatePlane(seen, time));
-            // result.Add(await ProcessAndUpdatePlane(seen, time));
-        }
-
-        var resultList = await Task.WhenAll(resultTasks);
-        var frame =new SkyFrame(){ Timestamp = time, Planes = resultList};
+        var resultList = await Task.WhenAll(await planeRepository.GetIcaosForMoment(time).Select( seen => ProcessAndUpdatePlane(seen, time)).ToArrayAsync());
+        var frame = new SkyFrame(){ Timestamp = time, Planes = resultList};
 
         await planeRepository.SaveFrame(frame);;
         publisher.SendFrame(frame);
@@ -39,27 +31,20 @@ public class PacketCoordindatorService(
     private async Task RecordMetadata(long time, int totalCount)
     {
         var timestamp = DateTime.UnixEpoch.AddSeconds(time);
-        await foreach((string serialNumber, int count) in planeRepository.MessageCounts(time))
-        {
-            await metadata.LogNodeMetadata(serialNumber, count, timestamp);
-        }
+        await Task.WhenAll( await planeRepository.MessageCounts(time).Select(_ => metadata.LogNodeMetadata(_.serialNumber, _.count, timestamp)).ToArrayAsync());
 
         await metadata.LogPlaneMetadata(totalCount, timestamp);
     }
 
     private async Task<Plane> ProcessAndUpdatePlane(string icao, long time)
     {
-        var currentRecord = await planeRepository.GetPlane(icao);
-        currentRecord.LastUpdate = time;
-        string packet;
-        while (!string.IsNullOrEmpty(packet = await planeRepository.GetNextPacket(icao, time)))
-        {
-            decoder.DecodeMessage(currentRecord, packet);
-        }
+        var result = await planeRepository.GetNextPackets(icao, time).AggregateAsync( await planeRepository.GetPlane(icao), decoder.DecodeMessage);
 
-        await planeRepository.UpdatePlane(currentRecord);
+        result.LastUpdate = time;
+           
+        await planeRepository.UpdatePlane(result);
 
-        return currentRecord;
+        return result;
     }
 
     private async Task<string> ExtractIcao(byte messageType, string serialNumber, byte[] frameBytes)
